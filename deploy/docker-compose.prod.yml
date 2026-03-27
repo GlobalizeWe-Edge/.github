@@ -1,0 +1,83 @@
+﻿version: "3.8"
+
+networks:
+  gw-net:
+    name: gw-net
+    driver: bridge
+
+volumes:
+  slate-data:
+  iris-data:
+
+services:
+  console-io:
+    build:
+      context: ..
+      dockerfile: apps/console-io/Dockerfile
+    container_name: console-io
+    restart: unless-stopped
+    ports:
+      - "3100:3000"
+    env_file:
+      - .env.production
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - HOSTNAME=0.0.0.0
+    networks:
+      - gw-net
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:3000"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  gw-slate-core:
+    build:
+      context: ../services/gw-slate-core
+      dockerfile: Dockerfile
+    container_name: gw-slate-core
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env.production
+    environment:
+      - HOST=0.0.0.0
+      - PORT=8000
+    volumes:
+      - slate-data:/app/data
+    networks:
+      - gw-net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  iris-runtime:
+    build:
+      context: ../services/iris-runtime
+      dockerfile: Dockerfile
+    container_name: iris-runtime
+    restart: unless-stopped
+    expose:
+      - "3002"
+    env_file:
+      - .env.production
+    environment:
+      - NODE_ENV=production
+      - PORT=3002
+      - HOST=0.0.0.0
+    volumes:
+      - iris-data:/app/data
+    depends_on:
+      gw-slate-core:
+        condition: service_healthy
+    networks:
+      - gw-net
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:3002/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
