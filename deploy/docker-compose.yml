@@ -1,0 +1,78 @@
+version: "3.9"
+
+networks:
+  gw-net:
+    name: gw-net
+    driver: bridge
+
+services:
+  gw-slate-core:
+    build:
+      context: .
+      dockerfile: Dockerfile.slate
+    container_name: gw-slate-core
+    restart: unless-stopped
+    env_file: .env.production
+    networks:
+      - gw-net
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  iris-runtime:
+    build:
+      context: .
+      dockerfile: Dockerfile.iris
+    container_name: iris-runtime
+    restart: unless-stopped
+    env_file: .env.production
+    networks:
+      - gw-net
+    expose:
+      - "3002"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3002/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  console-io:
+    build:
+      context: .
+      dockerfile: Dockerfile.console
+    container_name: console-io
+    restart: unless-stopped
+    env_file: .env.production
+    networks:
+      - gw-net
+    ports:
+      - "127.0.0.1:3001:3001"
+    depends_on:
+      - gw-slate-core
+      - iris-runtime
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3001"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  marketing-com:
+    build:
+      context: .
+      dockerfile: Dockerfile.marketing
+    container_name: marketing-com
+    restart: unless-stopped
+    env_file: .env.production
+    networks:
+      - gw-net
+    ports:
+      - "127.0.0.1:3000:3000"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

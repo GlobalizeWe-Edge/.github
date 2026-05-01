@@ -1,0 +1,17 @@
+FROM node:20-alpine AS builder
+WORKDIR /app
+COPY package*.json ./
+COPY packages/marketing-com/package*.json ./packages/marketing-com/
+RUN npm ci --workspace=packages/marketing-com
+COPY packages/marketing-com ./packages/marketing-com
+RUN npm run build --workspace=packages/marketing-com
+
+FROM node:20-alpine
+RUN apk add --no-cache curl
+WORKDIR /app
+COPY --from=builder /app/packages/marketing-com/.next ./.next
+COPY --from=builder /app/packages/marketing-com/public ./public
+COPY --from=builder /app/packages/marketing-com/package*.json ./
+COPY --from=builder /app/node_modules ./node_modules
+EXPOSE 3000
+CMD ["npm", "start"]

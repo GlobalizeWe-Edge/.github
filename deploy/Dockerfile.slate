@@ -1,0 +1,16 @@
+FROM node:20-alpine AS builder
+WORKDIR /app
+COPY package*.json ./
+COPY packages/gw-slate-core/package*.json ./packages/gw-slate-core/
+RUN npm ci --workspace=packages/gw-slate-core
+COPY packages/gw-slate-core ./packages/gw-slate-core
+RUN npm run build --workspace=packages/gw-slate-core
+
+FROM node:20-alpine
+RUN apk add --no-cache curl
+WORKDIR /app
+COPY --from=builder /app/packages/gw-slate-core/dist ./dist
+COPY --from=builder /app/packages/gw-slate-core/package*.json ./
+COPY --from=builder /app/node_modules ./node_modules
+EXPOSE 8000
+CMD ["node", "dist/index.js"]

@@ -1,0 +1,16 @@
+FROM node:20-alpine AS builder
+WORKDIR /app
+COPY package*.json ./
+COPY packages/iris-runtime/package*.json ./packages/iris-runtime/
+RUN npm ci --workspace=packages/iris-runtime
+COPY packages/iris-runtime ./packages/iris-runtime
+RUN npm run build --workspace=packages/iris-runtime
+
+FROM node:20-alpine
+RUN apk add --no-cache curl
+WORKDIR /app
+COPY --from=builder /app/packages/iris-runtime/dist ./dist
+COPY --from=builder /app/packages/iris-runtime/package*.json ./
+COPY --from=builder /app/node_modules ./node_modules
+EXPOSE 3002
+CMD ["node", "dist/index.js"]
